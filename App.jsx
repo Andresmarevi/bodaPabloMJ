@@ -41,6 +41,10 @@ const Btn = ({ href, onClick, children, solid }) => {
   return href ? <a href={href} target="_blank" rel="noreferrer" className={cls}>{children}<Icon name="arrow" size={16} /></a> : <button type="button" onClick={onClick} className={cls}>{children}</button>;
 };
 const input = "w-full rounded-lg border border-ink/20 bg-white px-4 py-3 text-base focus:border-sage focus:outline-2 focus:outline-sage/30";
+const goToSection = (id) => (event) => {
+  event.preventDefault();
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+};
 
 export default function App() {
   const [lang, setLang] = useState("es");
@@ -54,9 +58,9 @@ export default function App() {
       {/* ── NAVEGACIÓN + selector de idioma ── */}
       <header className="fixed inset-x-0 top-0 z-30 border-b border-ink/10 bg-mist/85 backdrop-blur-xl">
         <nav className="mx-auto flex h-14 max-w-5xl items-center justify-between px-5">
-          <a href="#top" className="font-display text-lg tracking-wide">{C.names.map((n) => n[0]).join(" & ")}<span className="text-rose">.</span></a>
+          <a href="#top" onClick={goToSection("top")} className="font-display text-lg tracking-wide">{C.names.map((n) => n[0]).join(" & ")}<span className="text-rose">.</span></a>
           <ul className="hidden gap-6 text-sm lg:flex">
-            {NAV.map((k) => <li key={k}><a href={`#${k}`} className="hover:text-sage">{t.nav[k]}</a></li>)}
+            {NAV.map((k) => <li key={k}><a href={`#${k}`} onClick={goToSection(k)} className="hover:text-sage">{t.nav[k]}</a></li>)}
           </ul>
           <div className="flex items-center gap-3">
             <div className="flex rounded-full border border-ink/20 text-sm" role="group" aria-label="Language">
@@ -70,7 +74,7 @@ export default function App() {
         </nav>
         {open && (
           <ul className="lg:hidden grid gap-1 border-t border-ink/10 bg-mist px-5 py-3">
-            {NAV.map((k) => <li key={k}><a href={`#${k}`} onClick={() => setOpen(false)} className="block py-2">{t.nav[k]}</a></li>)}
+            {NAV.map((k) => <li key={k}><a href={`#${k}`} onClick={(event) => { setOpen(false); goToSection(k)(event); }} className="block py-2">{t.nav[k]}</a></li>)}
           </ul>
         )}
       </header>
@@ -111,7 +115,7 @@ function Hero({ t, names }) {
             </div>
           ))}
         </div>}
-        <a href="#rsvp" className="mt-10 inline-flex items-center gap-2 rounded-full bg-mist px-8 py-3 font-medium text-ink shadow-xl shadow-black/10 transition hover:-translate-y-0.5 hover:bg-white">{t.hero.cta}<Icon name="arrow" size={17} /></a>
+        <a href="#rsvp" onClick={goToSection("rsvp")} className="mt-10 inline-flex items-center gap-2 rounded-full bg-mist px-8 py-3 font-medium text-ink shadow-xl shadow-black/10 transition hover:-translate-y-0.5 hover:bg-white">{t.hero.cta}<Icon name="arrow" size={17} /></a>
       </div>
     </section>
   );
@@ -341,7 +345,7 @@ function Gifts({ t }) {
   );
 }
 
-/* ── MÚSICA (el navegador exige un clic para reproducir) ── */
+/* ── MÚSICA ── */
 function Music() {
   const a = useRef(null);
   const playing = useRef(false);
@@ -352,7 +356,10 @@ function Music() {
     const el = a.current;
     if (!el) return;
     let active = true;
-    const removeScrollListener = () => window.removeEventListener("scroll", startOnScroll);
+    const removeInteractionListeners = () => {
+      window.removeEventListener("click", startOnInteraction);
+      window.removeEventListener("keydown", startOnInteraction);
+    };
     const startAudio = async () => {
       if (!active || playing.current) return;
       try {
@@ -360,17 +367,18 @@ function Music() {
         if (!active) return;
         playing.current = true;
         setOn(true);
-        removeScrollListener();
+        removeInteractionListeners();
       } catch {
-        // Algunos navegadores requieren una interacción antes de permitir audio.
+        // El navegador puede requerir una interacción explícita antes de permitir audio.
       }
     };
-    const startOnScroll = () => { if (window.scrollY > 0) startAudio(); };
-    window.addEventListener("scroll", startOnScroll, { passive: true });
+    const startOnInteraction = () => startAudio();
+    window.addEventListener("click", startOnInteraction);
+    window.addEventListener("keydown", startOnInteraction);
     startAudio();
     return () => {
       active = false;
-      removeScrollListener();
+      removeInteractionListeners();
     };
   }, []);
   const toggle = async () => {
@@ -395,7 +403,7 @@ function Music() {
   };
   return (
     <>
-      <audio ref={a} loop preload="metadata" src={musicSrc} onError={() => { setError(true); setOn(false); }} />
+      <audio ref={a} autoPlay loop preload="auto" src={musicSrc} onError={() => { setError(true); setOn(false); }} />
       <button onClick={toggle} aria-label={error ? "Music unavailable" : on ? "Pause music" : "Play music"} aria-pressed={on}
         className="fixed bottom-5 right-5 z-40 grid h-12 w-12 place-items-center rounded-full bg-ink text-mist shadow-lg transition hover:-translate-y-0.5 hover:bg-sage">{on ? "❚❚" : <Icon name="music" />}</button>
       {error && <p role="status" className="fixed bottom-[4.5rem] right-5 z-40 max-w-[14rem] rounded-lg bg-ink px-3 py-2 text-right text-xs text-mist shadow-lg">No se ha podido cargar la música. Comprueba que el archivo esté en la carpeta <strong>public</strong>.</p>}
