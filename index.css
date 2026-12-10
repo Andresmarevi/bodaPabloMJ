@@ -1,37 +1,38 @@
 @import "tailwindcss";
-/* 🎨 Paleta: bruma (fondo), tinta verde, salvia y rosa empolvado */
 @theme {
-  --color-mist: #f1f3ef;
-  --color-ink: #1d2823;
-  --color-sage: #6b816d;
-  --color-rose: #b98d89;
+  --color-midnight: #1d2b48;
+  --color-butter: #f2d56b;
+  --color-champagne: #d8c7ad;
+  --color-ivory: #f7f2e9;
+  --color-dusty-blue: #8d9fb5;
+  --color-soft-gold: #c5a76b;
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "DM Sans", system-ui, sans-serif;
 }
 html { scroll-behavior: smooth; }
-body { background: var(--color-mist); color: var(--color-ink); font-family: var(--font-sans); }
-::selection { background: var(--color-rose); color: white; }
+body { background: var(--color-ivory); color: var(--color-midnight); font-family: var(--font-sans); }
+::selection { background: var(--color-butter); color: var(--color-midnight); }
 button, a, input, textarea, summary { -webkit-tap-highlight-color: transparent; }
 button, a { transition-duration: 220ms; }
 .eyebrow { font-size: .7rem; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; }
 .section-heading { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-bottom: 3rem; text-align: center; }
-.section-line { height: 1px; width: 2.5rem; background: color-mix(in srgb, var(--color-rose) 70%, transparent); }
-.card { box-shadow: 0 12px 35px rgba(29, 40, 35, .045); transition: transform 220ms ease, box-shadow 220ms ease; }
-.card:hover { transform: translateY(-3px); box-shadow: 0 18px 45px rgba(29, 40, 35, .09); }
-.field-label { display: grid; gap: .5rem; color: var(--color-mist); font-size: .875rem; }
-.field-label input, .field-label textarea, .field-label select { color: var(--color-ink); }
-.field-label select { background-color: white; }
-.field-label select option { color: var(--color-ink); background-color: white; }
-.guest-card .field-label { color: var(--color-ink); }
-.guest-card input, .guest-card textarea, .guest-card select { border-color: rgba(29, 40, 35, .18); }
-.guest-card input::placeholder, .guest-card textarea::placeholder { color: rgba(29, 40, 35, .5); }
+.section-line { height: 1px; width: 2.5rem; background: color-mix(in srgb, var(--color-soft-gold) 70%, transparent); }
+.card { box-shadow: 0 12px 35px rgba(29, 43, 72, .045); transition: transform 220ms ease, box-shadow 220ms ease; }
+.card:hover { transform: translateY(-3px); box-shadow: 0 18px 45px rgba(29, 43, 72, .09); }
+.field-label { display: grid; gap: .5rem; color: var(--color-ivory); font-size: .875rem; }
+.field-label input, .field-label textarea, .field-label select { color: var(--color-midnight); }
+.field-label select { background-color: var(--color-ivory); }
+.field-label select option { color: var(--color-midnight); background-color: var(--color-ivory); }
+.guest-card .field-label { color: var(--color-midnight); }
+.guest-card input, .guest-card textarea, .guest-card select { border-color: rgba(29, 43, 72, .18); }
+.guest-card input::placeholder, .guest-card textarea::placeholder { color: rgba(29, 43, 72, .5); }
 .choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 .choice-grid--small { max-width: 22rem; }
-.choice-card { display: flex; min-height: 3rem; cursor: pointer; align-items: center; justify-content: center; border: 1px solid rgba(29, 40, 35, .18); border-radius: .75rem; background: rgba(255, 255, 255, .62); padding: .7rem .8rem; text-align: center; font-size: .875rem; color: var(--color-ink); transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease; }
-.choice-card:hover { border-color: var(--color-sage); background: white; }
-.choice-card.is-selected { border-color: var(--color-sage); background: rgba(107, 129, 109, .14); box-shadow: inset 0 0 0 1px var(--color-sage); font-weight: 500; }
+.choice-card { display: flex; min-height: 3rem; cursor: pointer; align-items: center; justify-content: center; border: 1px solid rgba(29, 43, 72, .18); border-radius: .75rem; background: rgba(247, 242, 233, .8); padding: .7rem .8rem; text-align: center; font-size: .875rem; color: var(--color-midnight); transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease; }
+.choice-card:hover { border-color: var(--color-dusty-blue); background: var(--color-ivory); }
+.choice-card.is-selected { border-color: var(--color-dusty-blue); background: rgba(141, 159, 181, .2); box-shadow: inset 0 0 0 1px var(--color-dusty-blue); font-weight: 500; }
 .choice-card input { position: absolute; opacity: 0; pointer-events: none; }
-.choice-card:has(input:focus-visible) { outline: 2px solid var(--color-sage); outline-offset: 2px; }
+.choice-card:has(input:focus-visible) { outline: 2px solid var(--color-dusty-blue); outline-offset: 2px; }
 @media (max-width: 480px) {
   .choice-grid { grid-template-columns: 1fr; }
   .choice-grid--small { grid-template-columns: repeat(2, minmax(0, 1fr)); }
