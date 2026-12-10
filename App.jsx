@@ -3,8 +3,17 @@ import { CONFIG as C, T } from "./content";
 
 const NAV = ["when", "how", "schedule", "rsvp", "stay", "faq", "gallery", "gifts"];
 const enc = encodeURIComponent;
-const gmaps = (a) => `https://www.google.com/maps/search/?api=1&query=${enc(a)}`;
+const gmaps = (a) => /^https?:\/\//i.test(a) ? a : `https://www.google.com/maps/search/?api=1&query=${enc(a)}`;
 const waze = (a) => `https://waze.com/ul?q=${enc(a)}&navigate=yes`;
+const venueMapUrl = C.venue.googleMapsUrl || (C.venue.address ? gmaps(C.venue.address) : "");
+const getMapCoordinates = (value = "") => value.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+const mapCoordinates = getMapCoordinates(C.venue.googleMapsUrl) || getMapCoordinates(C.venue.address);
+const mapQuery = C.venue.name
+  ? `${C.venue.name}, ${C.location}`
+  : mapCoordinates
+    ? `${mapCoordinates[1]},${mapCoordinates[2]}`
+  : (/^https?:\/\//i.test(C.venue.address) ? "" : C.venue.address) || C.venue.name;
+const mapEmbedUrl = mapQuery ? `https://maps.google.com/maps?q=${enc(mapQuery)}&output=embed` : "";
 const Icon = ({ name, size = 18 }) => {
   const paths = {
     arrow: <><path d="M4 12h15" /><path d="m13 6 6 6-6 6" /></>,
@@ -49,49 +58,82 @@ const goToSection = (id) => (event) => {
 export default function App() {
   const [lang, setLang] = useState("es");
   const [open, setOpen] = useState(false);
-  const t = T[lang];
-  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  const [entered, setEntered] = useState(false);
+  const [opening, setOpening] = useState(false);
   const names = C.names.join(" & ");
+  const locale = lang === "en" ? "en-GB" : "es-ES";
+  const weddingDate = new Date(C.date);
+  const localizedDate = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(weddingDate);
+  const localizedTime = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(weddingDate);
+  const t = {
+    ...T[lang],
+    hero: { ...T[lang].hero, dateText: localizedDate },
+    when: { ...T[lang].when, date: `${localizedDate} · ${localizedTime}` },
+  };
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title = `${names} · ${localizedDate}`;
+  }, [lang, localizedDate, names]);
+
+  const finishOpening = (event) => {
+    if (event.target === event.currentTarget && event.propertyName === "opacity") setEntered(true);
+  };
 
   return (
     <>
-      {/* ── NAVEGACIÓN + selector de idioma ── */}
-      <header className="fixed inset-x-0 top-0 z-30 border-b border-midnight/10 bg-ivory/90 backdrop-blur-xl">
-        <nav className="mx-auto flex h-14 max-w-5xl items-center justify-between px-5">
-          <a href="#top" onClick={goToSection("top")} className="font-display text-lg tracking-wide">{C.names.map((n) => n.trim().split(/\s+/).map((part) => part[0]).join("")).join(" & ")}<span className="text-butter">.</span></a>
-          <ul className="hidden gap-6 text-sm lg:flex">
-            {NAV.map((k) => <li key={k}><a href={`#${k}`} onClick={goToSection(k)} className="hover:underline decoration-dusty-blue underline-offset-4">{t.nav[k]}</a></li>)}
-          </ul>
-          <div className="flex items-center gap-3">
-            <div className="flex rounded-full border border-midnight/20 text-sm" role="group" aria-label="Language">
-              {["es", "en"].map((l) => (
-                <button key={l} onClick={() => setLang(l)} aria-pressed={lang === l}
-                  className={`px-3 py-1 rounded-full ${lang === l ? "bg-midnight text-ivory" : ""}`}>{l.toUpperCase()}</button>
-              ))}
-            </div>
-            <button className="lg:hidden rounded-full p-2 hover:bg-midnight/5" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen(!open)}><Icon name={open ? "close" : "menu"} /></button>
-          </div>
-        </nav>
-        {open && (
-          <ul className="lg:hidden grid gap-1 border-t border-midnight/10 bg-ivory px-5 py-3">
-            {NAV.map((k) => <li key={k}><a href={`#${k}`} onClick={(event) => { setOpen(false); goToSection(k)(event); }} className="block py-2">{t.nav[k]}</a></li>)}
-          </ul>
-        )}
-      </header>
+      {entered ? (
+        <div className="site-content">
+          {/* ── NAVEGACIÓN + selector de idioma ── */}
+          <header className="fixed inset-x-0 top-0 z-30 border-b border-midnight/10 bg-ivory/90 backdrop-blur-xl">
+            <nav className="mx-auto flex h-14 max-w-5xl items-center justify-between px-5">
+              <a href="#top" onClick={goToSection("top")} className="font-display text-lg tracking-wide">{C.names.map((n) => n.trim().split(/\s+/).map((part) => part[0]).join("")).join(" & ")}<span className="text-butter">.</span></a>
+              <ul className="hidden gap-6 text-sm lg:flex">
+                {NAV.map((k) => <li key={k}><a href={`#${k}`} onClick={goToSection(k)} className="hover:underline decoration-dusty-blue underline-offset-4">{t.nav[k]}</a></li>)}
+              </ul>
+              <div className="flex items-center gap-3">
+                <div className="flex rounded-full border border-midnight/20 text-sm" role="group" aria-label={t.nav.language}>
+                  {["es", "en"].map((l) => (
+                    <button key={l} onClick={() => setLang(l)} aria-pressed={lang === l}
+                      className={`px-3 py-1 rounded-full ${lang === l ? "bg-midnight text-ivory" : ""}`}>{l.toUpperCase()}</button>
+                  ))}
+                </div>
+                <button className="lg:hidden rounded-full p-2 hover:bg-midnight/5" aria-label={open ? t.nav.menuClose : t.nav.menuOpen} aria-expanded={open} onClick={() => setOpen(!open)}><Icon name={open ? "close" : "menu"} /></button>
+              </div>
+            </nav>
+            {open && (
+              <ul className="lg:hidden grid gap-1 border-t border-midnight/10 bg-ivory px-5 py-3">
+                {NAV.map((k) => <li key={k}><a href={`#${k}`} onClick={(event) => { setOpen(false); goToSection(k)(event); }} className="block py-2">{t.nav[k]}</a></li>)}
+              </ul>
+            )}
+          </header>
 
-      <main id="top">
-        <Hero t={t} names={names} />
-        <When t={t} />
-        <How t={t} />
-        <Schedule t={t} />
-        <Rsvp t={t} />
-        <Stay t={t} />
-        <Faq t={t} />
-        <Gallery t={t} />
-        <Gifts t={t} />
-      </main>
-      <footer className="py-12 text-center font-display text-xl">{t.footer}{names}</footer>
-      <Music />
+          <main id="top">
+            <Hero t={t} names={names} />
+            <When t={t} />
+            <How t={t} />
+            <Schedule t={t} />
+            <Rsvp t={t} />
+            <Stay t={t} />
+            <Faq t={t} />
+            <Gallery t={t} lang={lang} />
+            <Gifts t={t} />
+          </main>
+          <footer className="py-12 text-center font-display text-xl">{t.footer}{names}</footer>
+        </div>
+      ) : (
+        <main className={`invitation-intro ${opening ? "is-opening" : ""}`} onTransitionEnd={finishOpening}>
+          <section aria-labelledby="invitation-title" className="invitation-card mx-5 flex w-full max-w-2xl flex-col items-center rounded-[2rem] border border-soft-gold/50 bg-ivory/90 px-7 py-12 text-center shadow-2xl sm:mx-8 sm:px-14 sm:py-16">
+            <span aria-hidden="true" className="mb-7 grid h-14 w-14 place-items-center rounded-full bg-butter font-display text-sm text-midnight">P · MJ</span>
+            <p className="eyebrow mb-5 text-midnight/70">{t.hero.kicker}</p>
+            <h1 id="invitation-title" className="font-display text-5xl font-light italic leading-tight sm:text-7xl">{names}</h1>
+            <p className="mt-5 text-lg tracking-wide text-midnight/80">{t.hero.dateText}</p>
+            <span aria-hidden="true" className="mt-8 h-px w-14 bg-soft-gold" />
+            <button type="button" disabled={opening} onClick={() => setOpening(true)} className="mt-8 rounded-full bg-midnight px-8 py-3 font-medium text-ivory shadow-lg transition hover:-translate-y-0.5 hover:bg-dusty-blue hover:text-midnight disabled:opacity-70">{t.invitation.open}</button>
+            <p className="mt-4 text-sm text-midnight/60">{t.invitation.hint}</p>
+          </section>
+        </main>
+      )}
+      <Music visible={entered} t={t} />
     </>
   );
 }
@@ -123,20 +165,18 @@ function Hero({ t, names }) {
 
 /* ── CUÁNDO Y DÓNDE ── */
 function When({ t }) {
-  const cards = [[t.when.ceremony, C.ceremony, t.when.time], [t.when.banquet, C.banquet, t.when.time2]];
   return (
     <Section id="when" title={t.when.title}>
       <p className="mb-8 text-center text-lg text-midnight">{t.when.date}</p>
-      <div className="grid gap-6 sm:grid-cols-2">
-        {cards.map(([label, v, time]) => (
-          <article key={label} className="card group rounded-2xl bg-champagne/20 p-7 sm:p-9">
-            <div className="mb-6 flex items-center justify-between"><span className="eyebrow text-midnight">{label}</span><Icon name="pin" size={20} /></div>
-            {time && <p className="font-display text-3xl">{time}</p>}
-            <p className={`${time ? "mt-4" : "mt-2"} font-medium`}>{v.name || t.when.pending}</p>
-            <p className="text-midnight/60">{v.address || C.location}</p>
-          </article>
-        ))}
-      </div>
+      <article className="card group mx-auto max-w-2xl rounded-2xl bg-champagne/20 p-7 sm:p-9">
+        <div className="mb-6 flex items-center justify-between"><span className="eyebrow text-midnight">{t.when.event}</span><Icon name="pin" size={20} /></div>
+        {t.when.time && <p className="font-display text-3xl">{t.when.time}</p>}
+        {t.when.time2 && <p className="mt-2 font-display text-3xl">{t.when.time2}</p>}
+        <p className="mt-2 font-medium">{C.venue.name || C.location}</p>
+        {C.venue.address && <p className="text-midnight/60">{C.venue.address}</p>}
+        {mapEmbedUrl && <iframe src={mapEmbedUrl} title={t.when.mapTitle} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen className="mt-6 h-72 w-full rounded-xl border border-midnight/10" />}
+        {venueMapUrl && <a href={venueMapUrl} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 font-medium underline underline-offset-4 decoration-dusty-blue">{t.when.openMap}<Icon name="arrow" size={15} /></a>}
+      </article>
     </Section>
   );
 }
@@ -146,11 +186,26 @@ function How({ t }) {
   return (
     <Section id="how" title={t.how.title} tone="bg-dusty-blue/30">
       <div className="grid gap-6 sm:grid-cols-2">
-        <div className="card rounded-2xl bg-ivory p-7"><span className="eyebrow text-midnight">01</span><h3 className="mt-4 font-display text-2xl">{t.how.car}</h3><p className="mt-2 text-midnight/70">{t.how.carText}</p></div>
-        <div className="card rounded-2xl bg-ivory p-7"><span className="eyebrow text-midnight">02</span><h3 className="mt-4 font-display text-2xl">{t.how.bus}</h3><p className="mt-2 text-midnight/70">{t.how.busText}</p></div>
+        <div className="card rounded-2xl bg-ivory p-7">
+          <div className="flex items-center gap-3"><span aria-hidden="true" className="text-2xl">🚗</span><h3 className="font-display text-2xl">{t.how.car}</h3></div>
+          <p className="mt-2 text-midnight/70">{t.how.carText}</p>
+          {mapEmbedUrl && venueMapUrl && (
+            <div className="relative mt-5 overflow-hidden rounded-xl border border-midnight/10">
+              <iframe src={mapEmbedUrl} title="" aria-hidden="true" tabIndex="-1" loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="pointer-events-none h-56 w-full" />
+              <a href={venueMapUrl} target="_blank" rel="noreferrer" aria-label={t.how.gmaps} className="absolute inset-0 z-10 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusty-blue">
+                <span className="absolute bottom-3 right-3 rounded-full bg-ivory/95 px-3 py-1 text-xs font-medium text-midnight shadow">{t.how.gmaps}</span>
+              </a>
+            </div>
+          )}
+        </div>
+        <div className="card rounded-2xl bg-ivory p-7">
+          <div className="flex items-center gap-3"><span aria-hidden="true" className="text-2xl">🚌</span><h3 className="font-display text-2xl">{t.how.bus}</h3></div>
+          <p className="mt-2 text-midnight/70">{t.how.busText}</p>
+        </div>
       </div>
       <div className="mt-10 flex flex-wrap justify-center gap-3">
-        {C.banquet.address && <><Btn solid href={gmaps(C.banquet.address)}>{t.how.gmaps}</Btn><Btn href={waze(C.banquet.address)}>{t.how.waze}</Btn></>}
+        {venueMapUrl && <Btn solid href={venueMapUrl}>{t.how.gmaps}</Btn>}
+        {C.venue.address && !/^https?:\/\//i.test(C.venue.address) && <Btn href={waze(C.venue.address)}>{t.how.waze}</Btn>}
       </div>
     </Section>
   );
@@ -188,11 +243,14 @@ const busReturnOptions = [
 ];
 function Rsvp({ t }) {
   const r = t.rsvp;
-  const [f, setF] = useState({ contact: "", email: "", attending: "yes", busOut: false, busBack: false, busBackTime: "", msg: "", songs: "" });
+  const [f, setF] = useState({ contact: "", email: "", attending: "yes", busOut: false, busOutTime: "", busBack: false, busBackTime: "", msg: "" });
   const [guests, setGuests] = useState([{ ...emptyGuest }]);
+  const [songs, setSongs] = useState([""]);
   const [status, setStatus] = useState("idle");
   const upd = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const updG = (i, k, v) => setGuests((g) => g.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const updSong = (i, value) => setSongs((current) => current.map((song, j) => (j === i ? value : song)));
+  const updBusOut = (time) => setF((p) => ({ ...p, busOut: Boolean(time), busOutTime: time }));
   const updBusBack = (time) => setF((p) => ({ ...p, busBack: Boolean(time), busBackTime: time }));
 
   const submit = async (e) => {
@@ -200,10 +258,12 @@ function Rsvp({ t }) {
     if (!f.contact.trim() || !f.email.trim()) return setStatus("required");
     if (C.formEndpoint.includes("XXXXXXXX")) return setStatus("err");
     setStatus("sending");
+    const songList = songs.map((song) => song.trim()).filter(Boolean);
     const payload = {
       ...f, attendees: guests.length, guests,
+      songs: songList, songs_text: songList.map((song, i) => `${i + 1}. ${song}`).join("\n"),
       guests_text: guests.map((g, i) => `${i + 1}. ${g.name} (${g.role === "other" ? g.roleDetails || r.roleOther : r[g.role === "none" ? "roleNone" : g.role === "partner" ? "rolePartner" : "roleChild"]}) – ${r.kidsMenu}: ${g.kidsMenu ? r.kidsMenuYes : r.kidsMenuNo}; ${r.diet}: ${g.allergyStatus === "none" ? r.noAllergies : g.diet || "-"}`).join("\n"),
-      ...(C.web3formsKey && { access_key: C.web3formsKey, subject: "Nuevo RSVP" }),
+      ...(C.web3formsKey && { access_key: C.web3formsKey, subject: r.subject }),
     };
     try {
       const res = await fetch(C.formEndpoint, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(payload) });
@@ -217,7 +277,7 @@ function Rsvp({ t }) {
       {status === "ok" ? <p className="text-center font-display text-2xl">{r.ok}</p> : (
         <>
           <p className="mx-auto mb-10 max-w-2xl text-center text-ivory/75">
-            {r.intro}{C.rsvpDeadline ? ` ${C.rsvpDeadline}` : ""}
+            {r.intro}{C.rsvpDeadline ? ` ${r.deadline} ${C.rsvpDeadline}.` : ""}
           </p>
           <form onSubmit={submit} className="rsvp-form mx-auto grid max-w-2xl gap-6 text-midnight">
           <label className="field-label">{r.contact}<input required className={input} placeholder={r.contact} value={f.contact} onChange={(e) => upd("contact", e.target.value)} /></label>
@@ -285,28 +345,51 @@ function Rsvp({ t }) {
               ))}
               <button type="button" onClick={() => setGuests([...guests, { ...emptyGuest }])} className="rounded-full border border-ivory/40 py-3 text-ivory hover:bg-ivory/10">+ {r.add}</button>
             </div>
-            <fieldset className="grid gap-2 text-ivory">
+            <fieldset className="grid gap-4 text-ivory">
               <legend className="mb-2">{r.bus}</legend>
-              <div className="grid grid-cols-2 gap-3">
-                <label className={`choice-card min-h-16 px-4 py-4 text-base ${f.busOut ? "is-selected" : ""}`}>
-                  <input type="checkbox" checked={f.busOut} onChange={(e) => upd("busOut", e.target.checked)} />
-                  <span>{r.busOut}</span>
-                </label>
-                <label className={`choice-card min-h-16 px-4 py-4 text-base ${!f.busBack ? "is-selected" : ""}`}>
-                  <input type="radio" name="bus-return" checked={!f.busBack} onChange={() => updBusBack("")} />
-                  <span>{r.busReturnNone}</span>
-                </label>
-                {busReturnOptions.map(([time, label]) => (
-                  <label key={time} className={`choice-card min-h-16 px-4 py-4 text-base ${f.busBackTime === time ? "is-selected" : ""}`}>
-                    <input type="radio" name="bus-return" value={time} checked={f.busBackTime === time} onChange={() => updBusBack(time)} />
-                    <span>{r[label]}</span>
-                  </label>
-                ))}
+              <div className="grid gap-5">
+                <fieldset className="grid gap-2">
+                  <legend className="mb-1">{r.busOutTitle}</legend>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className={`choice-card min-h-16 px-4 py-4 text-base ${f.busOutTime === "11:00" ? "is-selected" : ""}`}>
+                      <input type="radio" name="bus-out" value="11:00" checked={f.busOutTime === "11:00"} onChange={() => updBusOut("11:00")} />
+                      <span>{r.busOut}</span>
+                    </label>
+                    <label className={`choice-card min-h-16 px-4 py-4 text-base ${!f.busOut ? "is-selected" : ""}`}>
+                      <input type="radio" name="bus-out" checked={!f.busOut} onChange={() => updBusOut("")} />
+                      <span>{r.busOutNone}</span>
+                    </label>
+                  </div>
+                </fieldset>
+                <fieldset className="grid gap-2">
+                  <legend className="mb-1">{r.busReturnTitle}</legend>
+                  <div className="grid grid-cols-3 gap-3">
+                    {busReturnOptions.map(([time, label]) => (
+                      <label key={time} className={`choice-card min-h-16 px-4 py-4 text-base ${f.busBackTime === time ? "is-selected" : ""}`}>
+                        <input type="radio" name="bus-return" value={time} checked={f.busBackTime === time} onChange={() => updBusBack(time)} />
+                        <span>{r[label]}</span>
+                      </label>
+                    ))}
+                    <label className={`choice-card min-h-16 px-4 py-4 text-base ${!f.busBack ? "is-selected" : ""}`}>
+                      <input type="radio" name="bus-return" checked={!f.busBack} onChange={() => updBusBack("")} />
+                      <span>{r.busReturnNone}</span>
+                    </label>
+                  </div>
+                </fieldset>
               </div>
             </fieldset>
           </>)}
           <label className="field-label">{r.msg}<textarea rows={3} className={input} placeholder={r.msg} value={f.msg} onChange={(e) => upd("msg", e.target.value)} /></label>
-          <label className="field-label">{r.songs}<textarea rows={2} className={input} placeholder={r.songsPlaceholder} value={f.songs} onChange={(e) => upd("songs", e.target.value)} /></label>
+          <fieldset className="grid gap-3">
+            <legend className="field-label">{r.songs}</legend>
+            {songs.map((song, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <input type="text" aria-label={`${r.song} ${i + 1}`} className={input} placeholder={r.songPlaceholder} value={song} onChange={(e) => updSong(i, e.target.value)} />
+                {songs.length > 1 && <button type="button" aria-label={`${r.remove} ${r.song.toLowerCase()} ${i + 1}`} className="rounded-full border border-ivory/40 px-4 py-3 text-ivory hover:bg-ivory/10" onClick={() => setSongs((current) => current.filter((_, j) => j !== i))}>{r.remove}</button>}
+              </div>
+            ))}
+            <button type="button" className="rounded-full border border-ivory/40 py-3 text-ivory hover:bg-ivory/10" onClick={() => setSongs((current) => [...current, ""])}>+ {r.addSong}</button>
+          </fieldset>
           <button disabled={status === "sending"} className="rounded-full bg-butter py-3 font-medium text-midnight hover:bg-soft-gold disabled:opacity-60">{status === "sending" ? r.sending : r.send}</button>
           {(status === "err" || status === "required") && <p role="alert" className="text-center text-butter">{status === "err" ? r.err : r.required}</p>}
           </form>
@@ -353,11 +436,11 @@ function Faq({ t }) {
 }
 
 /* ── GALERÍA ── */
-function Gallery({ t }) {
+function Gallery({ t, lang }) {
   return (
     <Section id="gallery" title={t.gallery.title}>
       {C.photos.length ? <div className="columns-2 gap-3 sm:columns-3 [&>img]:mb-3">
-        {C.photos.map((src, i) => <img key={src} src={src} alt={`${C.names.join(" y ")} - ${t.gallery.title} ${i + 1}`} loading="lazy" className={`gallery-image w-full object-cover ${i % 3 === 0 ? "aspect-[3/4]" : "aspect-square"}`} />)}
+        {C.photos.map((src, i) => <img key={src} src={src} alt={`${C.names.join(lang === "en" ? " & " : " y ")} - ${t.gallery.title} ${i + 1}`} loading="lazy" className={`gallery-image w-full object-cover ${i % 3 === 0 ? "aspect-[3/4]" : "aspect-square"}`} />)}
       </div> : <p className="text-center text-midnight/60">{t.gallery.pending}</p>}
     </Section>
   );
@@ -384,7 +467,7 @@ function Gifts({ t }) {
 }
 
 /* ── MÚSICA ── */
-function Music() {
+function Music({ visible, t }) {
   const a = useRef(null);
   const playing = useRef(false);
   const [on, setOn] = useState(false);
@@ -396,7 +479,6 @@ function Music() {
     let active = true;
     const removeInteractionListeners = () => {
       window.removeEventListener("click", startOnInteraction);
-      window.removeEventListener("keydown", startOnInteraction);
     };
     const startAudio = async () => {
       if (!active || playing.current) return;
@@ -405,15 +487,19 @@ function Music() {
         if (!active) return;
         playing.current = true;
         setOn(true);
+        setError(false);
         removeInteractionListeners();
       } catch {
-        // El navegador puede requerir una interacción explícita antes de permitir audio.
+        playing.current = false;
+        setOn(false);
+        setError(true);
       }
     };
-    const startOnInteraction = () => startAudio();
+    const startOnInteraction = () => {
+      removeInteractionListeners();
+      startAudio();
+    };
     window.addEventListener("click", startOnInteraction);
-    window.addEventListener("keydown", startOnInteraction);
-    startAudio();
     return () => {
       active = false;
       removeInteractionListeners();
@@ -441,10 +527,10 @@ function Music() {
   };
   return (
     <>
-      <audio ref={a} autoPlay loop preload="auto" src={musicSrc} onError={() => { setError(true); setOn(false); }} />
-      <button onClick={toggle} aria-label={error ? "Music unavailable" : on ? "Pause music" : "Play music"} aria-pressed={on}
-        className="fixed bottom-5 right-5 z-40 grid h-12 w-12 place-items-center rounded-full bg-midnight text-ivory shadow-lg transition hover:-translate-y-0.5 hover:bg-dusty-blue hover:text-midnight">{on ? "❚❚" : <Icon name="music" />}</button>
-      {error && <p role="status" className="fixed bottom-[4.5rem] right-5 z-40 max-w-[14rem] rounded-lg bg-midnight px-3 py-2 text-right text-xs text-ivory shadow-lg">No se ha podido cargar la música. Comprueba que el archivo esté en la carpeta <strong>public</strong>.</p>}
+      <audio ref={a} loop preload="auto" src={musicSrc} onError={() => { setError(true); setOn(false); }} />
+      {visible && <button onClick={toggle} aria-label={error ? t.music.unavailable : on ? t.music.pause : t.music.play} aria-pressed={on}
+        className="fixed bottom-5 right-5 z-40 grid h-12 w-12 place-items-center rounded-full bg-midnight text-ivory shadow-lg transition hover:-translate-y-0.5 hover:bg-dusty-blue hover:text-midnight">{on ? "❚❚" : <Icon name="music" />}</button>}
+      {visible && error && <p role="status" className="fixed bottom-[4.5rem] right-5 z-40 max-w-[14rem] rounded-lg bg-midnight px-3 py-2 text-right text-xs text-ivory shadow-lg">{t.music.error}</p>}
     </>
   );
 }
