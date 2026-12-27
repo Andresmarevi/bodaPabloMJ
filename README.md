@@ -33,6 +33,21 @@ La configuración y los textos están en [`content.js`](./content.js):
 
 La música se carga desde `public/`; el nombre del archivo debe coincidir con `CONFIG.music`. Los datos configurados en el código del cliente se incluyen en la web pública: no guardes aquí contraseñas, credenciales privadas ni información confidencial. La clave de acceso de Web3Forms está pensada para usarse desde el formulario público; consulta las opciones de seguridad y límites de ese servicio.
 
+### IBAN y Bizum
+
+El IBAN y el Bizum no se guardan en `content.js`. Para desarrollo local, copia `.env.example` a `.env.local` y completa los valores:
+
+```env
+VITE_IBAN=ES00 0000 0000 0000 0000 0000
+VITE_BIZUM=+34 600 00 00 00
+```
+
+`.env.local` está excluido de Git. Para que aparezcan en GitHub Pages, crea en el repositorio los **Actions secrets** `VITE_IBAN` y `VITE_BIZUM` desde **Settings → Secrets and variables → Actions**. El workflow los utiliza al generar la web.
+
+## Fotos
+
+La invitación usa `public/fotos/portada.jpg` en la portada inicial y como fondo del hero. Añade las 14 fotos del recorrido a `public/fotos/` con los nombres `foto-01.jpg` hasta `foto-14.jpg`. Se mostrarán en pares a lo largo de la página, intercaladas entre las secciones; la sección y el enlace de galería se han eliminado. Si tus archivos tienen otro formato o nombre, actualiza `coverPhoto` y `photos` en `content.js`. Las imágenes que falten se omiten hasta que añadas los archivos.
+
 ## Formulario de asistencia
 
 El formulario envía las respuestas al endpoint configurado en `CONFIG.formEndpoint`. Para usar Web3Forms, configura ahí su endpoint y añade la clave de acceso en `CONFIG.web3formsKey`. Antes de publicar, comprueba el envío desde la web desplegada y revisa que los datos y destinatarios configurados en el servicio sean los correctos.

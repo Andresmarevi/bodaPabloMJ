@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { CONFIG as C, T } from "./content";
 
-const NAV = ["when", "how", "schedule", "rsvp", "stay", "faq", "gallery", "gifts"];
+const NAV = ["when", "how", "schedule", "rsvp", "stay", "faq", "gifts"];
 const enc = encodeURIComponent;
+const mediaUrl = (path) => `${import.meta.env.BASE_URL}${path}`;
 const gmaps = (a) => /^https?:\/\//i.test(a) ? a : `https://www.google.com/maps/search/?api=1&query=${enc(a)}`;
 const waze = (a) => `https://waze.com/ul?q=${enc(a)}&navigate=yes`;
 const venueMapUrl = C.venue.googleMapsUrl || (C.venue.address ? gmaps(C.venue.address) : "");
@@ -109,13 +110,19 @@ export default function App() {
 
           <main id="top">
             <Hero t={t} names={names} />
+            <PhotoStory start={0} />
             <When t={t} />
+            <PhotoStory start={2} reverse />
             <How t={t} />
+            <PhotoStory start={4} />
             <Schedule t={t} />
+            <PhotoStory start={6} reverse />
             <Rsvp t={t} />
+            <PhotoStory start={8} />
             <Stay t={t} />
+            <PhotoStory start={10} reverse />
             <Faq t={t} />
-            <Gallery t={t} lang={lang} />
+            <PhotoStory start={12} />
             <Gifts t={t} />
           </main>
           <footer className="py-12 text-center font-display text-xl">{t.footer}{names}</footer>
@@ -123,6 +130,7 @@ export default function App() {
       ) : (
         <main className={`invitation-intro ${opening ? "is-opening" : ""}`} onTransitionEnd={finishOpening}>
           <section aria-labelledby="invitation-title" className="invitation-card mx-5 flex w-full max-w-2xl flex-col items-center rounded-[2rem] border border-soft-gold/50 bg-ivory/90 px-7 py-12 text-center shadow-2xl sm:mx-8 sm:px-14 sm:py-16">
+            <CoverImage className="-mx-7 -mt-12 mb-8 h-48 w-[calc(100%+3.5rem)] rounded-t-[2rem] object-cover sm:-mx-14 sm:-mt-16 sm:mb-10 sm:h-64 sm:w-[calc(100%+7rem)]" />
             <span aria-hidden="true" className="mb-7 grid h-14 w-14 place-items-center rounded-full bg-butter font-display text-sm text-midnight">P · MJ</span>
             <p className="eyebrow mb-5 text-midnight/70">{t.hero.kicker}</p>
             <h1 id="invitation-title" className="font-display text-5xl font-light italic leading-tight sm:text-7xl">{names}</h1>
@@ -138,12 +146,19 @@ export default function App() {
   );
 }
 
+function CoverImage({ className }) {
+  const [available, setAvailable] = useState(true);
+  if (!available || !C.coverPhoto) return null;
+  return <img src={mediaUrl(C.coverPhoto)} alt="" onError={() => setAvailable(false)} className={className} />;
+}
+
 /* ── HERO ── */
 function Hero({ t, names }) {
   const cd = useCountdown();
   return (
     <section className="relative flex min-h-screen items-center justify-center px-5 pt-14 text-center text-white">
-      {C.photos[0] ? <img src={C.photos[0]} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,#8d9fb5,#1d2b48_65%)]" />}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,#8d9fb5,#1d2b48_65%)]" />
+      <CoverImage className="absolute inset-0 h-full w-full object-cover" />
       <div className="absolute inset-0 bg-midnight/55" />
       <div className="relative">
         <p className="eyebrow mb-5 text-white/80">{t.hero.kicker}</p>
@@ -239,7 +254,7 @@ const relationOptions = [
 ];
 const busReturnOptions = [
   ["22:00", "busReturn22"],
-  ["00:00", "busReturn00"],
+  ["01:00", "busReturn01"],
 ];
 function Rsvp({ t }) {
   const r = t.rsvp;
@@ -258,17 +273,25 @@ function Rsvp({ t }) {
     if (!f.contact.trim() || !f.email.trim()) return setStatus("required");
     if (C.formEndpoint.includes("XXXXXXXX")) return setStatus("err");
     setStatus("sending");
+    const attending = f.attending === "yes";
+    const submittedGuests = attending ? guests : [];
     const songList = songs.map((song) => song.trim()).filter(Boolean);
     const payload = {
-      ...f, attendees: guests.length, guests,
+      ...f,
+      busOut: attending && f.busOut,
+      busOutTime: attending ? f.busOutTime : "",
+      busBack: attending && f.busBack,
+      busBackTime: attending ? f.busBackTime : "",
+      attendees: submittedGuests.length,
+      guests: submittedGuests,
       songs: songList, songs_text: songList.map((song, i) => `${i + 1}. ${song}`).join("\n"),
-      guests_text: guests.map((g, i) => `${i + 1}. ${g.name} (${g.role === "other" ? g.roleDetails || r.roleOther : r[g.role === "none" ? "roleNone" : g.role === "partner" ? "rolePartner" : "roleChild"]}) – ${r.kidsMenu}: ${g.kidsMenu ? r.kidsMenuYes : r.kidsMenuNo}; ${r.diet}: ${g.allergyStatus === "none" ? r.noAllergies : g.diet || "-"}`).join("\n"),
+      guests_text: submittedGuests.map((g, i) => `${i + 1}. ${g.name} (${g.role === "other" ? g.roleDetails || r.roleOther : r[g.role === "none" ? "roleNone" : g.role === "partner" ? "rolePartner" : "roleChild"]}) – ${r.kidsMenu}: ${g.kidsMenu ? r.kidsMenuYes : r.kidsMenuNo}; ${r.diet}: ${g.allergyStatus === "none" ? r.noAllergies : g.diet || "-"}`).join("\n"),
       ...(C.web3formsKey && { access_key: C.web3formsKey, subject: r.subject }),
     };
     try {
       const res = await fetch(C.formEndpoint, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(payload) });
       const result = await res.json().catch(() => null);
-      setStatus(res.ok && result?.success !== false ? "ok" : "err");
+      setStatus(res.ok && result?.success === true ? "ok" : "err");
     } catch { setStatus("err"); }
   };
 
@@ -301,7 +324,7 @@ function Rsvp({ t }) {
                 <div key={i} className="guest-card grid gap-4 rounded-2xl bg-ivory p-5">
                   <div className="flex items-center justify-between"><span className="font-display text-xl">{r.guest} {i + 1}</span>
                     {i > 0 && <button type="button" className="underline" onClick={() => setGuests(guests.filter((_, j) => j !== i))}>{r.remove}</button>}</div>
-                  <label className="field-label">{r.name}<input required={i === 0} className={input} placeholder={r.name} value={g.name} onChange={(e) => updG(i, "name", e.target.value)} /></label>
+                  <label className="field-label">{r.name}<input required className={input} placeholder={r.name} value={g.name} onChange={(e) => updG(i, "name", e.target.value)} /></label>
                   <fieldset className="grid gap-2">
                     <legend className="field-label">{r.role}</legend>
                     <div className="choice-grid">
@@ -435,21 +458,43 @@ function Faq({ t }) {
   );
 }
 
-/* ── GALERÍA ── */
-function Gallery({ t, lang }) {
+function PhotoStory({ start, reverse = false }) {
+  const photos = C.photos.slice(start, start + 2);
+  const [failedPhotos, setFailedPhotos] = useState([]);
+  const visiblePhotos = photos.filter((photo) => !failedPhotos.includes(photo));
+  if (!visiblePhotos.length) return null;
   return (
-    <Section id="gallery" title={t.gallery.title}>
-      {C.photos.length ? <div className="columns-2 gap-3 sm:columns-3 [&>img]:mb-3">
-        {C.photos.map((src, i) => <img key={src} src={src} alt={`${C.names.join(lang === "en" ? " & " : " y ")} - ${t.gallery.title} ${i + 1}`} loading="lazy" className={`gallery-image w-full object-cover ${i % 3 === 0 ? "aspect-[3/4]" : "aspect-square"}`} />)}
-      </div> : <p className="text-center text-midnight/60">{t.gallery.pending}</p>}
-    </Section>
+    <div className={`photo-story ${reverse ? "is-reversed" : ""} ${visiblePhotos.length === 1 ? "is-single" : ""}`}>
+      {visiblePhotos.map((photo) => (
+        <figure key={photo}>
+          <img
+            src={mediaUrl(photo)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailedPhotos((failed) => [...failed, photo])}
+          />
+        </figure>
+      ))}
+    </div>
   );
 }
 
 /* ── REGALOS ── */
 function Gifts({ t }) {
   const [copied, setCopied] = useState(false);
-  const copy = async () => { try { await navigator.clipboard.writeText(C.iban.replace(/\s/g, "")); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {} };
+  const [copyError, setCopyError] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(C.iban.replace(/\s/g, ""));
+      setCopied(true);
+      setCopyError(false);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+      setCopyError(true);
+    }
+  };
   return (
     <Section id="gifts" title={t.gifts.title}>
       <div className="mx-auto max-w-xl text-center">
@@ -458,9 +503,10 @@ function Gifts({ t }) {
           <p className="font-mono text-sm sm:text-base break-all">{C.iban}</p>
           <p className="mt-1 text-sm text-midnight/60">Bizum: {C.bizum}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <Btn solid onClick={copy}>{copied ? t.gifts.copied : t.gifts.copy}</Btn>
+            {C.iban && <Btn solid onClick={copy}>{copied ? t.gifts.copied : t.gifts.copy}</Btn>}
             {C.giftListUrl && <Btn href={C.giftListUrl}>{t.gifts.list}</Btn>}
           </div></div> : <p className="mt-8 text-midnight/60">{t.gifts.pending}</p>}
+        {copyError && <p role="alert" className="mt-3 text-sm text-midnight/70">{t.gifts.copyError}</p>}
       </div>
     </Section>
   );
