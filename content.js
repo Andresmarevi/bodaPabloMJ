@@ -15,7 +15,7 @@ export const CONFIG = {
   iban: import.meta.env.VITE_IBAN || "",
   bizum: import.meta.env.VITE_BIZUM || "",
   giftListUrl: "",                            // 👈 Enlace a lista de bodas (opcional)
-  music: "Memories of Alhambra.mp3",                         // 👈 Archivo en /public (tienes que añadirlo)
+  music: "Memories of Alhambra.m4a",                         // 👈 Archivo en /public (tienes que añadirlo)
   coverPhoto: "fotos/portada.jpg",
   rsvpDeadline: "",
   hotels: [],                                 // 👈 Añade aquí los alojamientos
